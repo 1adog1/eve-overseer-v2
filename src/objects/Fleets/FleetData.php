@@ -5,6 +5,7 @@
     class FleetData {
 
         private $databaseConnection;
+        private $versionVariables;
         private $userAuthorization;
 
         private $esiHandler;
@@ -30,6 +31,7 @@
             "Fleet Name" => "",
             "Fleet Type" => "", 
             "Commander Name" => "",
+            "Snapshot" => 0,
             "Fleet Members" => 0,
             "User Accounts" => 0
         ];
@@ -47,6 +49,7 @@
         ) {
 
             $this->databaseConnection = $this->dependencies->get("Database");
+            $this->versionVariables = $this->dependencies->get("Version Variables");
             $this->userAuthorization = $this->dependencies->get("Authorization Control");
 
             $this->buildData(!is_null($this->incomingShareKey));
@@ -92,6 +95,7 @@
             //Get Fleet Structure
             $this->esiHandler = new \Ridley\Objects\ESI\Handler(
                 $this->databaseConnection,
+                $this->versionVariables,
                 $this->userAuthorization->getAccessToken("FC", $commanderID)
             );
 
@@ -218,6 +222,17 @@
                     $commanderSystemID = $eachMember["systemid"];
                 }
             
+            }
+
+            //Get Most Recent Snapshot
+            $snapshotQuery = $this->databaseConnection->prepare("SELECT MAX(timestamp) FROM fleetsnapshots WHERE fleetid=:fleetid");
+            $snapshotQuery->bindParam(":fleetid", $fleetID);
+            $snapshotQuery->execute();
+
+            $snapshot = $snapshotQuery->fetchColumn();
+
+            if ($snapshot !== false) {
+                $this->headerData["Snapshot"] = $snapshot;
             }
 
             //Convert keys to an array we can pass to ESI
@@ -644,6 +659,7 @@
                         <div class="col-lg-4 text-center">
 
                             <div class="fw-bold"><?php echo htmlspecialchars($this->headerData["Commander Name"]); ?></div>
+                            <div class="small">Snapshot taken <span class="snapshot-countdown-slot" data-snapshot-timestamp="<?php echo htmlspecialchars($this->headerData["Snapshot"]); ?>"></span> seconds ago...</div>
 
                         </div>
                         <div class="col-lg-4 text-end">

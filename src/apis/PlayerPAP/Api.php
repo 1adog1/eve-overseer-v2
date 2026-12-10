@@ -7,6 +7,7 @@
     class Api implements \Ridley\Interfaces\Api {
 
         private $databaseConnection;
+        private $versionVariables;
         private $esiHandler;
 
         public function __construct(
@@ -14,8 +15,11 @@
         ) {
 
             $this->databaseConnection = $this->dependencies->get("Database");
+            $this->versionVariables = $this->dependencies->get("Version Variables");
+            
             $this->esiHandler = new \Ridley\Objects\ESI\Handler(
-                $this->databaseConnection
+                $this->databaseConnection,
+                $this->versionVariables
             );
 
             if (isset($_POST["Action"])) {

@@ -15,10 +15,11 @@
         public function __construct(
             protected $authorizationLogger,
             protected $authorizationConnection,
-            protected $authorizationVariables
+            protected $authorizationVariables,
+            protected $authorizationVersionVariables
         ) {
 
-            $this->esiHandler = new \Ridley\Objects\ESI\Handler($authorizationConnection);
+            $this->esiHandler = new \Ridley\Objects\ESI\Handler($this->authorizationConnection, $this->authorizationVersionVariables);
 
             $this->cleanupLogins();
 
@@ -439,7 +440,7 @@
 
         private function addCorpTrackingCharacter($characterID, $accessToken) {
 
-            $authenticatedESIHandler = new \Ridley\Objects\ESI\Handler($this->authorizationConnection, $accessToken);
+            $authenticatedESIHandler = new \Ridley\Objects\ESI\Handler($this->authorizationConnection,$this->authorizationVersionVariables, $accessToken);
             $targetCorporation = null;
             $targetAlliance = null;
             $idsToCheck = [];

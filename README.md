@@ -2,15 +2,20 @@
 
 Eve Overseer is a fleet activity and participation tracking application for Eve Online, usable with Brave Neucore. 
 
-**Current Version: Ensign – 2 – 4**
+**Current Version: Ensign – 3 – 0**
 
 ## Requirements
 
 This application requires the following:
 
-* Apache ≥ 2.4
-  * The `DocumentRoot` config option to set `/public`
-  * The `FallbackResource` config option set to `/index.php`
+* A Web Server Such As:
+  * NGINX ≥ 1.18
+    * The `root` option pointing to the `/public` folder
+    * The `index` option set to `index.php`
+    * The `try_files` option set to `$uri /index.php$is_args$args`
+  * Apache ≥ 2.4
+    * The `DocumentRoot` config option set to `/public`
+    * The `FallbackResource` config option set to `/index.php`
 * PHP ≥ 8.1
   * The `curl` Built-In Extension
   * The `pdo_mysql` Built-In Extension

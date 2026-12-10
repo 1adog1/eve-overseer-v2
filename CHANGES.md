@@ -2,6 +2,26 @@
 
 Changes for each version along with any requirements to update from the previous version will be listed below.
 
+## Minor Version Ensign – 3 – 0 Update
+
+### Framework
+
+* Updated to Project Overhaul version Brick - 0 - 0
+
+### Fleet Tracking
+
+* Added a countdown since last snapshot to the live view.
+
+### Bugfixes
+
+* Fixed a bug where a fleet would be marked as `Active` before any data would available.
+
+### UPDATE INSTRUCTIONS (From Version Ensign – 0 – *)
+
+1. Pause operation of the Fleet Checker.
+2. Sync up files with the repository.
+3. Restart operation of the Fleet Checker.
+
 ## Patch Version Ensign – 2 – 4 Update
 
 ### Fleet Stats

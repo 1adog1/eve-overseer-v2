@@ -5,6 +5,7 @@
     class Api implements \Ridley\Interfaces\Api {
 
         private $databaseConnection;
+        private $versionVariables;
         private $characterData;
 
         public function __construct(
@@ -12,6 +13,7 @@
         ) {
 
             $this->databaseConnection = $this->dependencies->get("Database");
+            $this->versionVariables = $this->dependencies->get("Version Variables");
             $this->characterData = $this->dependencies->get("Character Stats");
 
             if (isset($_POST["Action"])) {
@@ -325,7 +327,7 @@
 
             $knownNames = [];
             if (!empty($idsToCheck)) {
-                $esiHandler = new \Ridley\Objects\ESI\Handler($this->databaseConnection);
+                $esiHandler = new \Ridley\Objects\ESI\Handler($this->databaseConnection, $this->versionVariables);
 
                 $namesCall = $esiHandler->call(endpoint: "/universe/names/", ids: $idsToCheck, retries: 1);
 

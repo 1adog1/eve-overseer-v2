@@ -7,6 +7,7 @@
     class Api implements \Ridley\Interfaces\Api {
 
         private $databaseConnection;
+        private $versionVariables;
         private $logger;
         private $characterData;
         private $userAuthorization;
@@ -18,6 +19,7 @@
         ) {
 
             $this->databaseConnection = $this->dependencies->get("Database");
+            $this->versionVariables = $this->dependencies->get("Version Variables");
             $this->logger = $this->dependencies->get("Logging");
             $this->characterData = $this->dependencies->get("Character Stats");
             $this->userAuthorization = $this->dependencies->get("Authorization Control");
@@ -83,6 +85,7 @@
 
             $this->esiHandler = new \Ridley\Objects\ESI\Handler(
                 $this->databaseConnection,
+                $this->versionVariables,
                 $this->userAuthorization->getAccessToken("FC", $this->characterData["Character ID"])
             );
 
@@ -260,6 +263,7 @@
 
                 $this->esiHandler = new \Ridley\Objects\ESI\Handler(
                     $this->databaseConnection,
+                    $this->versionVariables,
                     $this->userAuthorization->getAccessToken("FC", $this->characterData["Character ID"])
                 );
     

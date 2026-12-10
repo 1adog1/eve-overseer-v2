@@ -6,6 +6,7 @@
         
         private $controller;
         private $databaseConnection;
+        private $versionVariables;
         private $esiHandler;
         public $rowCount = 0;
         
@@ -15,8 +16,11 @@
             
             $this->controller = $this->dependencies->get("Controller");
             $this->databaseConnection = $this->dependencies->get("Database");
+            $this->versionVariables = $this->dependencies->get("Version Variables");
+
             $this->esiHandler = new \Ridley\Objects\ESI\Handler(
-                $this->databaseConnection
+                $this->databaseConnection,
+                $this->versionVariables
             );
 
             $this->getRowCount();

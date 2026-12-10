@@ -7,10 +7,11 @@ from Fleets import FleetException
 
 class Fleet:
 
-    def __init__(self, database_connection, id, status, commander_id, access_token, auth_type, core_url = None, core_auth_header = None):
+    def __init__(self, database_connection, version_variables, id, status, commander_id, access_token, auth_type, core_url = None, core_auth_header = None):
         
         self.database_connection = database_connection
-        self.esi_handler = ESI.Handler(database_connection, access_token)
+        self.version_variables = version_variables
+        self.esi_handler = ESI.Handler(database_connection, self.version_variables, access_token)
 
         #We're using milliseconds to avoid collisions
         self.current_timestamp = int(time.time() * 1000)
@@ -34,7 +35,7 @@ class Fleet:
         self.stop_processing = False
 
         self.register_snapshot()
-        self.check_for_status()
+        self.check_for_closing()
         self.pull_new()
         self.pull_existing()
         self.queue_updates()
@@ -60,21 +61,11 @@ class Fleet:
         insert_cursor.close()
 
 
-    def check_for_status(self):
+    def check_for_closing(self):
 
         if self.status == "Closing":
 
             self.close_fleet()
-
-        elif self.status == "Starting":
-
-            start_cursor = self.database_connection.cursor(buffered=True)
-
-            start_statement = "UPDATE fleets SET status=%s, starttime=%s WHERE id=%s"
-            start_cursor.execute(start_statement, ("Active", self.current_timestamp, self.id))
-
-            self.database_connection.commit()
-            start_cursor.close()
 
 
     def pull_new(self):
@@ -278,6 +269,9 @@ class Fleet:
                         ship_entries_to_close.append(each_member)
 
                 self.update_ships(new_ship_entries, ship_entries_to_close)
+
+            if self.status == "Starting":
+                self.open_fleet()
 
 
     def update_members(self, new_preformatted_entries, closing_entries):
@@ -554,6 +548,17 @@ class Fleet:
         self.database_connection.commit()
         update_cursor.close()
         
+
+    def open_fleet(self):
+
+        open_cursor = self.database_connection.cursor(buffered=True)
+
+        open_statement = "UPDATE fleets SET status=%s, starttime=%s WHERE id=%s"
+        open_cursor.execute(open_statement, ("Active", self.current_timestamp, self.id))
+
+        self.database_connection.commit()
+        open_cursor.close()
+
 
     def close_fleet(self):
 

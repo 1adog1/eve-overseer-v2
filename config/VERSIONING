@@ -2,18 +2,19 @@
 
 [App]
 ; These values denote your application's current version. The major, minor, and patch versions will be shown joined by the chosen delimiter symbol(s).
+app_name = Eve-Overseer-v2
 major_version = Ensign
-minor_version = 2
-patch_version = 4
-delimiter = " – "
+minor_version = 3
+patch_version = 0
+delimiter = " - "
 github_link = https://github.com/1adog1/eve-overseer-v2/
 
 [Overhaul]
 ; These values denote the version of the Project Overhaul Template your app is based on.
-major_version = Clay
-minor_version = 1
+major_version = Brick
+minor_version = 0
 patch_version = 0
-delimiter = " – "
+delimiter = " - "
 github_link = https://github.com/1adog1/project-overhaul/
 
 [Bootstrap]

@@ -67,6 +67,7 @@ jQuery(document).ready(function () {
     getInitialFleetStatus();
 
     setInterval(getTrackingData, 15000);
+    setInterval(renderTimestamps, 100);
     
 });
 
@@ -388,6 +389,18 @@ function getTrackingData() {
         requestSharedTrackingData(each_tab);
 
     }
+
+}
+
+function renderTimestamps() {
+
+    $(".snapshot-countdown-slot").each(function(index, element) {
+        timestampValue = $(element).attr("data-snapshot-timestamp");
+        if (timestampValue != "0") {
+            secondsExact = ((Date.now() - Number(timestampValue)) / 1000);
+            $(element).text(secondsExact.toFixed(1));
+        }
+    });
 
 }
 

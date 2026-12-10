@@ -7,6 +7,7 @@
     class Handler {
 
         private $databaseConnection;
+        private $versionVariables;
         private $logger;
         private $authorizationControl;
 
@@ -15,6 +16,7 @@
         ) {
 
             $this->databaseConnection = $this->dependencies->get("Database");
+            $this->versionVariables = $this->dependencies->get("Version Variables");
             $this->logger = $this->dependencies->get("Logging");
             $this->authorizationControl = $this->dependencies->get("Authorization Control");
 
@@ -66,7 +68,7 @@
 
             }
 
-            $authenticatedESIHandler = new \Ridley\Objects\ESI\Handler($this->databaseConnection, $accessToken);
+            $authenticatedESIHandler = new \Ridley\Objects\ESI\Handler($this->databaseConnection, $this->versionVariables, $accessToken);
             $currentCorporation = null;
             $currentAlliance = null;
             $idsToCheck = [];

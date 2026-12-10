@@ -7,6 +7,7 @@
     class Api implements \Ridley\Interfaces\Api {
 
         private $databaseConnection;
+        private $versionVariables;
         private $accessRoles;
         private $characterData;
         private $urlData;
@@ -18,6 +19,7 @@
         ) {
 
             $this->databaseConnection = $this->dependencies->get("Database");
+            $this->versionVariables = $this->dependencies->get("Version Variables");
             $this->accessRoles = $this->dependencies->get("Access Roles");
             $this->characterData = $this->dependencies->get("Character Stats");
             $this->urlData = $this->dependencies->get("URL Data");
@@ -269,7 +271,7 @@
 
                 $knownNames = [];
                 if (!empty($idsToCheck)) {
-                    $esiHandler = new \Ridley\Objects\ESI\Handler($this->databaseConnection);
+                    $esiHandler = new \Ridley\Objects\ESI\Handler($this->databaseConnection, $this->versionVariables);
     
                     $namesCall = $esiHandler->call(endpoint: "/universe/names/", ids: $idsToCheck, retries: 1);
     
@@ -379,7 +381,7 @@
         
                 $knownNames = [];
                 if (!empty($idsToCheck)) {
-                    $esiHandler = new \Ridley\Objects\ESI\Handler($this->databaseConnection);
+                    $esiHandler = new \Ridley\Objects\ESI\Handler($this->databaseConnection, $this->versionVariables);
     
                     $namesCall = $esiHandler->call(endpoint: "/universe/names/", ids: $idsToCheck, retries: 1);
     

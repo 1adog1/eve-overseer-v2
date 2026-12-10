@@ -7,6 +7,7 @@
         private $databaseConnection;
         private $logger;
         private $configVariables;
+        private $versionVariables;
         private $approvedSortKeys = [
             "corporation_name",
             "alliance_name",
@@ -29,13 +30,15 @@
             $this->databaseConnection = $this->dependencies->get("Database");
             $this->logger = $this->dependencies->get("Logging");
             $this->configVariables = $this->dependencies->get("Configuration Variables");
+            $this->versionVariables = $this->dependencies->get("Version Variables");
             
             if (isset($_GET["action"]) and $_GET["action"] == "login") {
                 
                 $auth = new \Ridley\Core\Authorization\Base\AuthBase(
                     $this->logger, 
                     $this->databaseConnection, 
-                    $this->configVariables
+                    $this->configVariables,
+                    $this->versionVariables
                 );
                 
                 $auth->login("Corp_Tracking", "esi-search.search_structures.v1 esi-corporations.read_corporation_membership.v1");

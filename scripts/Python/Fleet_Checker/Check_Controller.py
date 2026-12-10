@@ -12,9 +12,11 @@ from Fleets import Fleet, FleetException
 
 class Controller:
 
-    def __init__(self, database_info, client_id, client_secret, auth_type, core_url = None, core_auth_header = None):
+    def __init__(self, database_info, version_variables, client_id, client_secret, auth_type, core_url = None, core_auth_header = None):
 
         self.database_info = database_info
+        self.version_variables = version_variables
+
         self.auth_type = auth_type
         self.core_url = core_url
         self.core_auth_header = core_auth_header
@@ -65,11 +67,11 @@ class Controller:
         print("\n[{Time}] Starting Checks...".format(Time=self.getTimestamp()))
 
         sqlDatabase = DatabaseConnector.connect(
-            user=self.database_info["DatabaseUsername"],
-            password=self.database_info["DatabasePassword"],
-            host=self.database_info["DatabaseServer"],
-            port=int(self.database_info["DatabasePort"]),
-            database=self.database_info["DatabaseName"]
+            user=self.database_info.username,
+            password=self.database_info.password,
+            host=self.database_info.server,
+            port=int(self.database_info.port),
+            database=self.database_info.name
         )
 
         try:
@@ -86,14 +88,15 @@ class Controller:
                 print("\n[{Time}] Starting check of {id}...".format(Time=self.getTimestamp(), id=fleet_id))
 
                 Fleet(
-                    sqlDatabase, 
-                    fleet_id, 
-                    status, 
-                    commander_id,
-                    esi_auth.getAccessToken(commander_id, retries=1),
-                    self.auth_type, 
-                    self.core_url,
-                    self.core_auth_header
+                    database_connection = sqlDatabase, 
+                    version_variables = self.version_variables,
+                    id = fleet_id, 
+                    status = status, 
+                    commander_id = commander_id,
+                    access_token = esi_auth.getAccessToken(commander_id, retries=1),
+                    auth_type = self.auth_type, 
+                    core_url = self.core_url,
+                    core_auth_header = self.core_auth_header
                 )
 
             fleet_query_cursor.close()
