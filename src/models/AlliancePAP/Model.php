@@ -31,7 +31,7 @@
 
             $nameCombinations = [];
 
-            $namesCall = $this->esiHandler->call(endpoint: "/universe/names/", ids: $ids, retries: 1);
+            $namesCall = $this->esiHandler->call(method: "POST", endpoint: "/universe/names", body: $ids, retries: 1);
 
             if ($namesCall["Success"]) {
 
@@ -170,6 +170,7 @@
                             ELSE 0
                         END) AS recheck,
                         COUNT(DISTINCT corpmembers.characterid) AS members,
+                        COUNT(DISTINCT CONCAT(userlinks.accounttype, userlinks.accountid)) AS account_members,
                         COUNT(DISTINCT fleets.id) AS total_fleets,
                         COUNT(DISTINCT (CASE
                             WHEN " . $recencyConditions["Request"] . "
@@ -180,13 +181,25 @@
                             THEN fleetmembers.characterid
                         END)) AS knowns,
                         COUNT(DISTINCT (CASE
+                            WHEN fleets.id IS NOT NULL
+                            THEN CONCAT(userlinks.accounttype, userlinks.accountid)
+                        END)) AS account_knowns,
+                        COUNT(DISTINCT (CASE
                             WHEN fleets.id IS NOT NULL AND " . $recencyConditions["Request"] . "
                             THEN fleetmembers.characterid
                         END)) AS actives,
                         COUNT(DISTINCT (CASE
+                            WHEN fleets.id IS NOT NULL AND " . $recencyConditions["Request"] . "
+                            THEN CONCAT(userlinks.accounttype, userlinks.accountid)
+                        END)) AS account_actives,
+                        COUNT(DISTINCT (CASE
                             WHEN fleets.id IS NOT NULL
                             THEN CONCAT(fleetmembers.characterid, fleetmembers.fleetid)
                         END)) AS total_paps_count,
+                        COUNT(DISTINCT (CASE
+                            WHEN fleets.id IS NOT NULL
+                            THEN CONCAT(userlinks.accounttype, userlinks.accountid, fleetmembers.fleetid)
+                        END)) AS account_total_paps_count,
                         SUM((CASE
                             WHEN fleets.id IS NOT NULL
                             THEN IFNULL((fleetmembers.endtime - fleetmembers.starttime), 0)
@@ -196,6 +209,10 @@
                             WHEN fleets.id IS NOT NULL AND " . $recencyConditions["Request"] . "
                             THEN CONCAT(fleetmembers.characterid, fleetmembers.fleetid)
                         END)) AS recent_paps_count,
+                        COUNT(DISTINCT (CASE
+                            WHEN fleets.id IS NOT NULL AND " . $recencyConditions["Request"] . "
+                            THEN CONCAT(userlinks.accounttype, userlinks.accountid, fleetmembers.fleetid)
+                        END)) AS account_recent_paps_count,
                         SUM((CASE
                             WHEN fleets.id IS NOT NULL AND " . $recencyConditions["Request"] . "
                             THEN IFNULL((fleetmembers.endtime - fleetmembers.starttime), 0)
@@ -203,6 +220,7 @@
                         END)) AS recent_paps_time
                     FROM corptrackers
                     LEFT JOIN corpmembers ON corpmembers.corporationid=corptrackers.corporationid
+                    LEFT JOIN userlinks ON userlinks.characterid = corpmembers.characterid
                     LEFT JOIN fleetmembers ON (fleetmembers.characterid = corpmembers.characterid AND fleetmembers.endtime IS NOT NULL)
                     LEFT JOIN fleets ON (fleets.id = fleetmembers.fleetid" . $fleetConditions["Request"] . ")
                     " . $toWhere["Request"] . "
@@ -249,6 +267,7 @@
                         ELSE 0
                     END) AS recheck,
                     COUNT(DISTINCT corpmembers.characterid) AS members,
+                    COUNT(DISTINCT CONCAT(userlinks.accounttype, userlinks.accountid)) AS account_members,
                     COUNT(DISTINCT fleets.id) AS total_fleets,
                     COUNT(DISTINCT (CASE
                         WHEN " . $recencyConditions["Request"] . "
@@ -259,13 +278,25 @@
                         THEN fleetmembers.characterid
                     END)) AS knowns,
                     COUNT(DISTINCT (CASE
+                        WHEN fleets.id IS NOT NULL
+                        THEN CONCAT(userlinks.accounttype, userlinks.accountid)
+                    END)) AS account_knowns,
+                    COUNT(DISTINCT (CASE
                         WHEN fleets.id IS NOT NULL AND " . $recencyConditions["Request"] . "
                         THEN fleetmembers.characterid
                     END)) AS actives,
                     COUNT(DISTINCT (CASE
+                        WHEN fleets.id IS NOT NULL AND " . $recencyConditions["Request"] . "
+                        THEN CONCAT(userlinks.accounttype, userlinks.accountid)
+                    END)) AS account_actives,
+                    COUNT(DISTINCT (CASE
                         WHEN fleets.id IS NOT NULL
                         THEN CONCAT(fleetmembers.characterid, fleetmembers.fleetid)
                     END)) AS total_paps_count,
+                    COUNT(DISTINCT (CASE
+                        WHEN fleets.id IS NOT NULL
+                        THEN CONCAT(userlinks.accounttype, userlinks.accountid, fleetmembers.fleetid)
+                    END)) AS account_total_paps_count,
                     SUM((CASE
                         WHEN fleets.id IS NOT NULL
                         THEN IFNULL((fleetmembers.endtime - fleetmembers.starttime), 0)
@@ -275,6 +306,10 @@
                         WHEN fleets.id IS NOT NULL AND " . $recencyConditions["Request"] . "
                         THEN CONCAT(fleetmembers.characterid, fleetmembers.fleetid)
                     END)) AS recent_paps_count,
+                    COUNT(DISTINCT (CASE
+                        WHEN fleets.id IS NOT NULL AND " . $recencyConditions["Request"] . "
+                        THEN CONCAT(userlinks.accounttype, userlinks.accountid, fleetmembers.fleetid)
+                    END)) AS account_recent_paps_count,
                     SUM((CASE
                         WHEN fleets.id IS NOT NULL AND " . $recencyConditions["Request"] . "
                         THEN IFNULL((fleetmembers.endtime - fleetmembers.starttime), 0)
@@ -282,6 +317,7 @@
                     END)) AS recent_paps_time
                 FROM corptrackers
                 LEFT JOIN corpmembers ON corpmembers.corporationid=corptrackers.corporationid
+                LEFT JOIN userlinks ON userlinks.characterid = corpmembers.characterid
                 LEFT JOIN fleetmembers ON (fleetmembers.characterid = corpmembers.characterid AND fleetmembers.endtime IS NOT NULL)
                 LEFT JOIN fleets ON (fleets.id = fleetmembers.fleetid" . $fleetConditions["Request"] . ")
                 " . $toWhere["Request"] . "

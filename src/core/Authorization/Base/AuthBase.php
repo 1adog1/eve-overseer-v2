@@ -128,7 +128,7 @@
 
         private function confirmCharacterID($characterID, $characterName) {
 
-            $namesCall = $this->esiHandler->call(endpoint: "/universe/names/", ids: [$characterID], retries: 1);
+            $namesCall = $this->esiHandler->call(method: "POST", endpoint: "/universe/names", body: [$characterID], retries: 1);
 
             if ($namesCall["Success"]) {
 
@@ -440,13 +440,13 @@
 
         private function addCorpTrackingCharacter($characterID, $accessToken) {
 
-            $authenticatedESIHandler = new \Ridley\Objects\ESI\Handler($this->authorizationConnection,$this->authorizationVersionVariables, $accessToken);
+            $esiHandler = new \Ridley\Objects\ESI\Handler($this->authorizationConnection, $this->authorizationVersionVariables);
             $targetCorporation = null;
             $targetAlliance = null;
             $idsToCheck = [];
-            $recheckTime = time() + 86400;
+            $initialRecheckTime = 0;
 
-            $affiliationsCall = $authenticatedESIHandler->call(endpoint: "/characters/affiliation/", characters: [$characterID], retries: 1);
+            $affiliationsCall = $esiHandler->call(method: "POST", endpoint: "/characters/affiliation", body: [$characterID], retries: 1);
             if ($affiliationsCall["Success"]) {
                                 
                 foreach ($affiliationsCall["Data"] as $eachCharacter) {
@@ -477,62 +477,34 @@
 
             }
 
-            $memberList = [];
+            $targetCorporationName = null;
+            $targetAllianceName = null;
 
-            $membersCall = $authenticatedESIHandler->call(endpoint: "/corporations/{corporation_id}/members/", corporation_id: $targetCorporation, retries: 1);
-            if ($membersCall["Success"] and !empty($membersCall["Data"])) {
-                $memberList = $membersCall["Data"];
+            $namesCall = $esiHandler->call(method: "POST", endpoint: "/universe/names", body: $idsToCheck, retries: 1);
+
+            if ($namesCall["Success"]) {
+
+                foreach ($namesCall["Data"] as $each) {
+
+                    if ($each["category"] === "corporation" and $each["id"] == $targetCorporation) {
+
+                        $targetCorporationName = $each["name"];
+
+                    }
+                    elseif ($each["category"] === "alliance" and $each["id"] == $targetAlliance) {
+
+                        $targetAllianceName = $each["name"];
+                        
+                    }
+
+                }
+
             }
             else {
 
-                $logString = ("Corporation ID: " . $targetCorporation . " \nCharacter ID: " . $characterID . " \nReason: Members Call Failure");
+                $logString = ("Corporation ID: " . $targetCorporation . " \nCharacter ID: " . $characterID . " \nReason: Names Call Failure");
                 $this->authorizationLogger->make_log_entry(logType: "Corp Tracker Failure", logDetails: $logString);
                 return;
-                                
-            }
-
-            $targetCorporationName = null;
-            $targetAllianceName = null;
-            $idsToCheck = array_merge($idsToCheck, $memberList);
-            $memberData = [];
-
-            foreach (array_chunk($idsToCheck, 995) as $subLists) {
-
-                $namesCall = $authenticatedESIHandler->call(endpoint: "/universe/names/", ids: $subLists, retries: 1);
-    
-                if ($namesCall["Success"]) {
-    
-                    foreach ($namesCall["Data"] as $each) {
-    
-                        if ($each["category"] === "character" and in_array($each["id"], $memberList)) {
-    
-                            $memberData[] = [
-                                "ID" => $each["id"],
-                                "Name" => $each["name"]
-                            ];
-    
-                        }
-                        elseif ($each["category"] === "corporation" and $each["id"] == $targetCorporation) {
-
-                            $targetCorporationName = $each["name"];
-
-                        }
-                        elseif ($each["category"] === "alliance" and $each["id"] == $targetAlliance) {
-
-                            $targetAllianceName = $each["name"];
-                            
-                        }
-
-                    }
-    
-                }
-                else {
-    
-                    $logString = ("Corporation ID: " . $targetCorporation . " \nCharacter ID: " . $characterID . " \nReason: Names Call Failure");
-                    $this->authorizationLogger->make_log_entry(logType: "Corp Tracker Failure", logDetails: $logString);
-                    return;
-    
-                }
 
             }
 
@@ -542,69 +514,23 @@
             $insertCharacter->bindParam(":allianceid", $targetAlliance);
             $insertCharacter->bindParam(":alliancename", $targetAllianceName);
             $insertCharacter->bindParam(":characterid", $characterID);
-            $insertCharacter->bindParam(":recheck", $recheckTime);
+            $insertCharacter->bindParam(":recheck", $initialRecheckTime);
             $insertCharacter->execute();
 
-            //Doing our first round of imports
-            $corpMemberCleanup = $this->authorizationConnection->prepare("DELETE FROM corpmembers WHERE corporationid=:corporationid");
-            $corpMemberCleanup->bindParam(":corporationid", $targetCorporation);
-            $corpMemberCleanup->execute();
+            $corpTrackingHandler = new \Ridley\Objects\CorporationTracking\Handler(
+                $this->authorizationConnection, 
+                $this->authorizationVariables, 
+                $this->authorizationVersionVariables, 
+                $this->authorizationLogger, 
+                $this
+            );
 
-            $entries = [];
-            $massInsertStatement = "REPLACE INTO corpmembers (characterid, charactername, corporationid) VALUES ";
-
-            foreach (range(1 , count($memberData)) as $eachNum) {
-                $entries[] = "(:characterid_$eachNum, :charactername_$eachNum, :corporationid_$eachNum)";
-            }
-
-            $massInsertStatement .= implode(",", $entries);
-            $insertMembers = $this->authorizationConnection->prepare($massInsertStatement);
-
-            $eachNum = 1;
-            foreach ($memberData as $eachData) {
-
-                $insertMembers->bindValue((":characterid_" . $eachNum), $eachData["ID"]);
-                $insertMembers->bindValue((":charactername_" . $eachNum), $eachData["Name"]);
-                $insertMembers->bindValue((":corporationid_" . $eachNum), $targetCorporation);
-
-                $eachNum++;
-
-            }
-
-            $insertMembers->execute();
-
-            $insertAccounts = $this->authorizationConnection->prepare("
-                INSERT INTO useraccounts (accountid, accounttype, accountname)
-                    (
-                        SELECT corpmembers.characterid, 'Character', corpmembers.charactername 
-                        FROM corpmembers
-                        WHERE 
-                            corpmembers.corporationid = :corporationid
-                            AND corpmembers.characterid NOT IN (
-                                SELECT DISTINCT userlinks.characterid FROM userlinks
-                            )
-                    )
-            ");
-            $insertAccounts->bindValue(":corporationid", $targetCorporation);
-            $insertAccounts->execute();
-
-            $insertLinks = $this->authorizationConnection->prepare("
-                INSERT INTO userlinks (characterid, accountid, accounttype)
-                    (
-                        SELECT corpmembers.characterid, corpmembers.characterid, 'Character' 
-                        FROM corpmembers
-                        WHERE 
-                            corpmembers.corporationid = :corporationid
-                            AND corpmembers.characterid NOT IN (
-                                SELECT DISTINCT userlinks.characterid FROM userlinks
-                            )
-                    )
-            ");
-            $insertLinks->bindValue(":corporationid", $targetCorporation);
-            $insertLinks->execute();
-
-            $logString = ("Corporation ID: " . $targetCorporation . " \nCharacter ID: " . $characterID . " \nMembers: " . count($entries));
-            $this->authorizationLogger->make_log_entry("Added Corp Tracker", "Authorization Handler", "Unknown Actor", $logString);
+            $corpTrackingHandler->updateTracking(
+                $characterID,
+                $targetCorporation,
+                $targetAlliance,
+                initial: true
+            );
 
         }
 

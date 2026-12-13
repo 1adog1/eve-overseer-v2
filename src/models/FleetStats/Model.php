@@ -94,7 +94,7 @@
             ];
             if (!empty($idsToCheck)) {
 
-                $namesCall = $this->esiHandler->call(endpoint: "/universe/names/", ids: $idsToCheck, retries: 1);
+                $namesCall = $this->esiHandler->call(method: "POST", endpoint: "/universe/names", body: $idsToCheck, retries: 1);
 
                 if ($namesCall["Success"]) {
 
@@ -239,7 +239,7 @@
             ];
             if (!empty($idsToCheck)) {
 
-                $namesCall = $this->esiHandler->call(endpoint: "/universe/names/", ids: $idsToCheck, retries: 1);
+                $namesCall = $this->esiHandler->call(method: "POST", endpoint: "/universe/names", body: $idsToCheck, retries: 1);
 
                 if ($namesCall["Success"]) {
 

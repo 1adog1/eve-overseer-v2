@@ -1,263 +1,160 @@
-import requests
 import time
 import json
 import traceback
 
-import concurrent.futures as taskmaster
+from datetime import datetime, timezone
+from pathlib import Path
 
-newSystems = []
-newConstellations = []
-newRegions = []
-newStargates = []
+import mysql.connector as DatabaseConnector
+
+from OverhaulConfig import Config
+import SDE
+
+language = "en"
 systems = {}
-constellations = {}
 regions = {}
+constellations = {}
 stargates = {}
 
-print("[{timestamp}] - Searching for System IDs...".format(timestamp=time.strftime("%B %d, %Y - %H:%M:%S %z")))
+configVariables = Config()
 
-while True:
-    esiCall = requests.get("https://esi.evetech.net/latest/universe/systems/?datasource=tranquility")
-    foundList = esiCall.json()
+def getTimeMark():
 
-    if ("error" in foundList and foundList["error"] == "Undefined 404 response. Original message: Requested page does not exist!") or foundList == []:
-        break
+    currentTime = datetime.now(timezone.utc)
+    return currentTime.strftime("%d %B, %Y - %H:%M:%S EVE")
 
-    for eachID in foundList:
-        newSystems.append(int(eachID))
+def makeLogEntry(passedDatabase, logType, logStatement):
 
-    break
+    loggingCursor = passedDatabase.cursor(buffered=True)
 
-def getSystemInformation(systemID):
+    logInsert = "INSERT INTO logs (timestamp, type, actor, details) VALUES (%s, %s, %s, %s)"
+    loggingCursor.execute(logInsert, (int(time.time()), logType, "[System Mapper]", logStatement))
+    passedDatabase.commit()
 
-        #Threads fail silently, so this at least generates tracebacks when there's a problem.
-        try:
+    loggingCursor.close()
 
-            while True:
+print("[{Time}] Starting Update...\n".format(Time=getTimeMark()))
 
-                systemRequest = requests.get("https://esi.evetech.net/latest/universe/systems/" + str(systemID) + "/?datasource=tranquility&language=en")
+sq1Database = DatabaseConnector.connect(
+    user=configVariables.database.username,
+    password=configVariables.database.password,
+    host=configVariables.database.server,
+    port=int(configVariables.database.port),
+    database=configVariables.database.name
+)
 
-                if systemRequest.status_code == requests.codes.ok:
+try:
 
-                    systemData = systemRequest.json()
+    SDEHandler = SDE.Handler(
+        sq1Database,
+        configVariables.versioning,
+        False
+    )
 
-                    break
+    print("[{Time}] Getting Systems...\n".format(Time=getTimeMark()))
 
-                else:
+    systemsCall = SDEHandler.call(table="mapSolarSystems", extension=".jsonl", retries=1)
 
-                    if "x-esi-error-limit-remain" in systemRequest.headers and "x-esi-error-limit-reset" in systemRequest.headers:
+    if systemsCall["Success"]:
 
-                        try:
+        for eachSystem in systemsCall["Data"]:
 
-                            errorData = systemRequest.json()
-                            print(str(systemRequest.status_code) + " Error while getting system information with ID " + str(systemID) + ". \nError Text: " + str(errorData["error"]) + "\nErrors Remaining: " + str(systemRequest.headers["x-esi-error-limit-remain"]) + "\nErrors Reset: " + str(systemRequest.headers["x-esi-error-limit-reset"]) + " Seconds\n\n")
+            systems[eachSystem["solarSystemID"]] = eachSystem
+            systems[eachSystem["solarSystemID"]]["name"] = systems[eachSystem["solarSystemID"]]["name"][language]
 
-                        except:
+    else:
+         
+        raise Exception("Failed to get list of systems.")
 
-                            print(str(systemRequest.status_code) + " Error while getting system information with ID " + str(systemID) + ".\nErrors Remaining: " + str(systemRequest.headers["x-esi-error-limit-remain"]) + "\nErrors Reset: " + str(systemRequest.headers["x-esi-error-limit-reset"]) + " Seconds\n\n")
+    # Memory cleanup
+    del systemsCall
 
-                        if int(systemRequest.headers["x-esi-error-limit-remain"]) <= 80:
+    print("[{Time}] Getting Regions...\n".format(Time=getTimeMark()))
 
-                            print("WARNING! Error remaining has gone below safe threshold! Waiting it out...\n\n")
-                            time.sleep(int(systemRequest.headers["x-esi-error-limit-reset"]) + 2)
+    regionsCall = SDEHandler.call(table="mapRegions", extension=".jsonl", retries=1)
 
-                    else:
+    if regionsCall["Success"]:
 
-                        print(str(systemRequest.status_code) + " Error while getting system information with ID " + str(systemID) + ". Waiting a few seconds...\n\n")
+        for eachRegion in regionsCall["Data"]:
 
-                        time.sleep(5)
+            regions[eachRegion["regionID"]] = eachRegion
+            regions[eachRegion["regionID"]]["name"] = regions[eachRegion["regionID"]]["name"][language]
+            
+            if "description" in regions[eachRegion["regionID"]]:
+                regions[eachRegion["regionID"]]["description"] = regions[eachRegion["regionID"]]["description"][language]
 
+    else:
+         
+        raise Exception("Failed to get list of regions.")
 
-            if "stargates" in systemData:
-                for eachGate in systemData["stargates"]:
-                    newStargates.append(int(eachGate))
+    # Memory cleanup
+    del regionsCall
 
-            systems[int(systemID)] = systemData
-            newConstellations.append(int(systemData["constellation_id"]))
+    print("[{Time}] Getting Constellations...\n".format(Time=getTimeMark()))
 
-        except:
-            traceback.print_exc()
+    constellationsCall = SDEHandler.call(table="mapConstellations", extension=".jsonl", retries=1)
 
-def getConstellationInformation(constellationID):
+    if constellationsCall["Success"]:
 
-        #Threads fail silently, so this at least generates tracebacks when there's a problem.
-        try:
+        for eachConstellation in constellationsCall["Data"]:
 
-            while True:
+            constellations[eachConstellation["constellationID"]] = eachConstellation
+            constellations[eachConstellation["constellationID"]]["name"] = constellations[eachConstellation["constellationID"]]["name"][language]
 
-                constellationRequest = requests.get("https://esi.evetech.net/latest/universe/constellations/" + str(constellationID) + "/?datasource=tranquility&language=en")
+    else:
+         
+        raise Exception("Failed to get list of constellations.")
 
-                if constellationRequest.status_code == requests.codes.ok:
+    # Memory cleanup
+    del constellationsCall
 
-                    constellationData = constellationRequest.json()
+    print("[{Time}] Getting Stargates...\n".format(Time=getTimeMark()))
 
-                    break
+    stargatesCall = SDEHandler.call(table="mapStargates", extension=".jsonl", retries=1)
 
-                else:
+    if stargatesCall["Success"]:
 
-                    if "x-esi-error-limit-remain" in constellationRequest.headers and "x-esi-error-limit-reset" in constellationRequest.headers:
+        for eachStargate in stargatesCall["Data"]:
 
-                        try:
+            stargates[eachStargate["stargateID"]] = eachStargate
 
-                            errorData = constellationRequest.json()
-                            print(str(constellationRequest.status_code) + " Error while getting constellation information with ID " + str(constellationID) + ". \nError Text: " + str(errorData["error"]) + "\nErrors Remaining: " + str(constellationRequest.headers["x-esi-error-limit-remain"]) + "\nErrors Reset: " + str(constellationRequest.headers["x-esi-error-limit-reset"]) + " Seconds\n\n")
+    else:
+         
+        raise Exception("Failed to get list of stargates.")
 
-                        except:
+    # Memory cleanup
+    del stargatesCall
 
-                            print(str(constellationRequest.status_code) + " Error while getting constellation information with ID " + str(constellationID) + ".\nErrors Remaining: " + str(constellationRequest.headers["x-esi-error-limit-remain"]) + "\nErrors Reset: " + str(constellationRequest.headers["x-esi-error-limit-reset"]) + " Seconds\n\n")
+    print("[{Time}] Aggregating Data...\n".format(Time=getTimeMark()))
 
-                        if int(constellationRequest.headers["x-esi-error-limit-remain"]) <= 80:
+    for eachSystemID, eachSystem in systems.items():
 
-                            print("WARNING! Error remaining has gone below safe threshold! Waiting it out...\n\n")
-                            time.sleep(int(constellationRequest.headers["x-esi-error-limit-reset"]) + 2)
+        systems[eachSystemID]["constellationName"] = constellations[eachSystem["constellationID"]]["name"]
+        systems[eachSystemID]["regionName"] = regions[eachSystem["regionID"]]["name"]
 
-                    else:
+        if "stargateIDs" in systems[eachSystemID]:
 
-                        print(str(constellationRequest.status_code) + " Error while getting constellation information with ID " + str(constellationID) + ". Waiting a few seconds...\n\n")
+            systems[eachSystemID]["connectedSystemIDs"] = []
+            systems[eachSystemID]["connectedSystemNames"] = []
 
-                        time.sleep(5)
+            for eachStargate in systems[eachSystemID]["stargateIDs"]:
 
-            constellations[int(constellationID)] = constellationData
-            newRegions.append(int(constellationData["region_id"]))
+                systems[eachSystemID]["connectedSystemIDs"].append(stargates[eachStargate]["destination"]["solarSystemID"])
+                systems[eachSystemID]["connectedSystemNames"].append(systems[stargates[eachStargate]["destination"]["solarSystemID"]]["name"])
 
-        except:
-            traceback.print_exc()
+    print("[{Time}] - Exporting Data...\n".format(Time=getTimeMark()))
 
-def getRegionInformation(regionID):
+    with open(str(Path(__file__).parent / "Static" / "geographicInformationV4.json"), "w") as outputFile:
+        json.dump(systems, outputFile, indent=1)
 
-        #Threads fail silently, so this at least generates tracebacks when there's a problem.
-        try:
+except:
 
-            while True:
+    traceback.print_exc()
 
-                regionRequest = requests.get("https://esi.evetech.net/latest/universe/regions/" + str(regionID) + "/?datasource=tranquility&language=en")
+    error = traceback.format_exc()
 
-                if regionRequest.status_code == requests.codes.ok:
+    makeLogEntry(sq1Database, "Unknown System Mapper Error", error)
 
-                    regionData = regionRequest.json()
+sq1Database.close()
 
-                    break
-
-                else:
-
-                    if "x-esi-error-limit-remain" in regionRequest.headers and "x-esi-error-limit-reset" in regionRequest.headers:
-
-                        try:
-
-                            errorData = regionRequest.json()
-                            print(str(regionRequest.status_code) + " Error while getting region information with ID " + str(regionID) + ". \nError Text: " + str(errorData["error"]) + "\nErrors Remaining: " + str(regionRequest.headers["x-esi-error-limit-remain"]) + "\nErrors Reset: " + str(regionRequest.headers["x-esi-error-limit-reset"]) + " Seconds\n\n")
-
-                        except:
-
-                            print(str(regionRequest.status_code) + " Error while getting region information with ID " + str(regionID) + ".\nErrors Remaining: " + str(regionRequest.headers["x-esi-error-limit-remain"]) + "\nErrors Reset: " + str(regionRequest.headers["x-esi-error-limit-reset"]) + " Seconds\n\n")
-
-                        if int(regionRequest.headers["x-esi-error-limit-remain"]) <= 80:
-
-                            print("WARNING! Error remaining has gone below safe threshold! Waiting it out...\n\n")
-                            time.sleep(int(regionRequest.headers["x-esi-error-limit-reset"]) + 2)
-
-                    else:
-
-                        print(str(regionRequest.status_code) + " Error while getting region information with ID " + str(regionID) + ". Waiting a few seconds...\n\n")
-
-                        time.sleep(5)
-
-            regions[int(regionID)] = regionData
-
-        except:
-            traceback.print_exc()
-
-def getStargateInformation(stargateID):
-
-        #Threads fail silently, so this at least generates tracebacks when there's a problem.
-        try:
-
-            while True:
-
-                stargateRequest = requests.get("https://esi.evetech.net/latest/universe/stargates/" + str(stargateID) + "/?datasource=tranquility&language=en")
-
-                if stargateRequest.status_code == requests.codes.ok:
-
-                    stargateData = stargateRequest.json()
-
-                    break
-
-                else:
-
-                    if "x-esi-error-limit-remain" in stargateRequest.headers and "x-esi-error-limit-reset" in stargateRequest.headers:
-
-                        try:
-
-                            errorData = stargateRequest.json()
-                            print(str(stargateRequest.status_code) + " Error while getting stargate information with ID " + str(stargateID) + ". \nError Text: " + str(errorData["error"]) + "\nErrors Remaining: " + str(stargateRequest.headers["x-esi-error-limit-remain"]) + "\nErrors Reset: " + str(stargateRequest.headers["x-esi-error-limit-reset"]) + " Seconds\n\n")
-
-                        except:
-
-                            print(str(stargateRequest.status_code) + " Error while getting stargate information with ID " + str(stargateID) + ".\nErrors Remaining: " + str(stargateRequest.headers["x-esi-error-limit-remain"]) + "\nErrors Reset: " + str(stargateRequest.headers["x-esi-error-limit-reset"]) + " Seconds\n\n")
-
-                        if int(stargateRequest.headers["x-esi-error-limit-remain"]) <= 80:
-
-                            print("WARNING! Error remaining has gone below safe threshold! Waiting it out...\n\n")
-                            time.sleep(int(stargateRequest.headers["x-esi-error-limit-reset"]) + 2)
-
-                    else:
-
-                        print(str(stargateRequest.status_code) + " Error while getting stargate information with ID " + str(stargateID) + ". Waiting a few seconds...\n\n")
-
-                        time.sleep(5)
-
-            stargates[int(stargateID)] = stargateData
-
-        except:
-            traceback.print_exc()
-
-print("[{timestamp}] - Found {systems} systems! Processing...".format(timestamp=time.strftime("%B %d, %Y - %H:%M:%S %z"), systems=len(newSystems)))
-
-with taskmaster.ThreadPoolExecutor(max_workers=75) as workPool:
-    results = workPool.map(getSystemInformation, newSystems)
-
-newConstellations = list(set(newConstellations))
-
-print("[{timestamp}] - Found {constellations} constellations! Processing...".format(timestamp=time.strftime("%B %d, %Y - %H:%M:%S %z"), constellations=len(newConstellations)))
-
-with taskmaster.ThreadPoolExecutor(max_workers=75) as workPool:
-    results = workPool.map(getConstellationInformation, newConstellations)
-
-newRegions = list(set(newRegions))
-
-print("[{timestamp}] - Found {regions} regions! Processing...".format(timestamp=time.strftime("%B %d, %Y - %H:%M:%S %z"), regions=len(newRegions)))
-
-with taskmaster.ThreadPoolExecutor(max_workers=75) as workPool:
-    results = workPool.map(getRegionInformation, newRegions)
-
-newStargates = list(set(newStargates))
-
-print("[{timestamp}] - Found {stargates} stargates! Processing...".format(timestamp=time.strftime("%B %d, %Y - %H:%M:%S %z"), stargates=len(newStargates)))
-
-with taskmaster.ThreadPoolExecutor(max_workers=75) as workPool:
-    results = workPool.map(getStargateInformation, newStargates)
-
-print("[{timestamp}] - Aggregating Data...".format(timestamp=time.strftime("%B %d, %Y - %H:%M:%S %z")))
-
-for eachSystem in systems:
-    systems[eachSystem]["constellation"] = constellations[int(systems[eachSystem]["constellation_id"])]["name"]
-
-    systems[eachSystem]["region_id"] = int(constellations[int(systems[eachSystem]["constellation_id"])]["region_id"])
-
-    systems[eachSystem]["region"] = regions[int(constellations[int(systems[eachSystem]["constellation_id"])]["region_id"])]["name"]
-
-    if "stargates" in systems[eachSystem]:
-        systems[eachSystem]["connected_system_ids"] = []
-        systems[eachSystem]["connected_systems"] = []
-
-        for eachStargate in systems[eachSystem]["stargates"]:
-            systems[eachSystem]["connected_system_ids"].append(int(stargates[int(eachStargate)]["destination"]["system_id"]))
-
-            systems[eachSystem]["connected_systems"].append(systems[int(stargates[int(eachStargate)]["destination"]["system_id"])]["name"])
-
-print("[{timestamp}] - Exporting Data...".format(timestamp=time.strftime("%B %d, %Y - %H:%M:%S %z")))
-
-with open("Static/geographicInformationV3.json", "w") as outputFile:
-    json.dump(systems, outputFile, indent=1)
-
-print("[{timestamp}] - Done!".format(timestamp=time.strftime("%B %d, %Y - %H:%M:%S %z")))
+print("\n[{Time}] Concluded!".format(Time=getTimeMark()))

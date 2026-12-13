@@ -38,10 +38,10 @@
         "entitytypeaccess",
         ["Name" => "entitytype", "Type" => "VARCHAR(32)"],
         ["Name" => "entityid", "Type" => "BIGINT"],
-        ["Name" => "roletype", "Type" => "VARCHAR(32)"],
+        ["Name" => "roletype", "Type" => "ENUM('Character', 'Corporation', 'Alliance', 'Neucore')"],
         ["Name" => "roleid", "Type" => "BIGINT"],
         ["Name" => "", "Type" => "", "Special" => "CONSTRAINT entity_type_access_pk PRIMARY KEY (entitytype, entityid, roletype, roleid)"],
-        ["Name" => "", "Type" => "", "Special" => "FOREIGN KEY (roletype, roleid) REFERENCES access(type, id) ON DELETE CASCADE"]
+        ["Name" => "", "Type" => "", "Special" => "CONSTRAINT entity_type_access_fk_access FOREIGN KEY (roletype, roleid) REFERENCES access(type, id) ON DELETE CASCADE"]
     );
 
     $siteDatabase->register(
@@ -71,7 +71,9 @@
         "userlinks",
         ["Name" => "characterid", "Type" => "BIGINT", "Special" => "primary key"],
         ["Name" => "accounttype", "Type" => "ENUM('Neucore', 'Character')"],
-        ["Name" => "accountid", "Type" => "BIGINT"]
+        ["Name" => "accountid", "Type" => "BIGINT"],
+        ["Name" => "", "Type" => "", "Special" => "INDEX (accounttype)"],
+        ["Name" => "", "Type" => "", "Special" => "INDEX (accountid)"]
     );
 
     $siteDatabase->register(

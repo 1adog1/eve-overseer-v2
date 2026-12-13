@@ -7,6 +7,9 @@
     class Api implements \Ridley\Interfaces\Api {
 
         private $databaseConnection;
+        private $logger;
+        private $authorizationControl;
+        private $configVariables;
         private $versionVariables;
         private $esiHandler;
 
@@ -15,6 +18,9 @@
         ) {
 
             $this->databaseConnection = $this->dependencies->get("Database");
+            $this->logger = $this->dependencies->get("Logging");
+            $this->authorizationControl = $this->dependencies->get("Authorization Control");
+            $this->configVariables = $this->dependencies->get("Configuration Variables");
             $this->versionVariables = $this->dependencies->get("Version Variables");
             
             $this->esiHandler = new \Ridley\Objects\ESI\Handler(
@@ -137,7 +143,7 @@
                 $charactersToCheck = $charactersQuery->fetchAll(\PDO::FETCH_COLUMN, 0);
 
                 // Get Character Affiliations
-                $affiliationsCall = $this->esiHandler->call(endpoint: "/characters/affiliation/", characters: $charactersToCheck, retries: 1);
+                $affiliationsCall = $this->esiHandler->call(method: "POST", endpoint: "/characters/affiliation", body: $charactersToCheck, retries: 1);
 
                 if ($affiliationsCall["Success"]) {
 
@@ -173,7 +179,7 @@
                 }
 
                 // Get Names for all IDs
-                $namesCall = $this->esiHandler->call(endpoint: "/universe/names/", ids: $idsToCheck, retries: 1);
+                $namesCall = $this->esiHandler->call(method: "POST", endpoint: "/universe/names", body: $idsToCheck, retries: 1);
 
                 if ($namesCall["Success"]) {
 
@@ -261,7 +267,13 @@
 
             if (!empty($queryResult)) {
 
-                $corpTrackingHandler = new \Ridley\Objects\CorporationTracking\Handler($this->dependencies);
+                $corpTrackingHandler = new \Ridley\Objects\CorporationTracking\Handler(
+                    $this->databaseConnection, 
+                    $this->configVariables,
+                    $this->versionVariables, 
+                    $this->logger, 
+                    $this->authorizationControl
+                );
 
                 if (
                     $queryResult["recheck"] > time() 

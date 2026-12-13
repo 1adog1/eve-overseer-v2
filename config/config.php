@@ -48,7 +48,7 @@
         $configVariables["Client Scopes"] = $ENVS["ENV_OVERSEER_EVE_CLIENT_SCOPES"] ?? "esi-search.search_structures.v1 esi-fleets.read_fleet.v1 esi-fleets.write_fleet.v1";
         $configVariables["Default Scopes"] = $ENVS["ENV_OVERSEER_EVE_DEFAULT_SCOPES"] ?? "esi-search.search_structures.v1";
         $configVariables["Client Redirect"] = $ENVS["ENV_OVERSEER_EVE_CLIENT_REDIRECT"];
-        $configVariables["Client Contact Info"] = $ENVS["ENV_OVERHAUL_EVE_CLIENT_CONTACT_INFO"];
+        $configVariables["Client Contact Info"] = $ENVS["ENV_OVERSEER_EVE_CLIENT_CONTACT_INFO"];
         $configVariables["Auth Type"] = $ENVS["ENV_OVERSEER_EVE_AUTH_TYPE"] ?? "Neucore";
         $configVariables["Super Admins"] = explode(",", str_replace(" ", "", $ENVS["ENV_OVERSEER_EVE_SUPER_ADMINS"]));
 

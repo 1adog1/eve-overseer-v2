@@ -329,7 +329,7 @@
             if (!empty($idsToCheck)) {
                 $esiHandler = new \Ridley\Objects\ESI\Handler($this->databaseConnection, $this->versionVariables);
 
-                $namesCall = $esiHandler->call(endpoint: "/universe/names/", ids: $idsToCheck, retries: 1);
+                $namesCall = $esiHandler->call(method: "POST", endpoint: "/universe/names", body: $idsToCheck, retries: 1);
 
                 if ($namesCall["Success"]) {
 

@@ -31,7 +31,7 @@
 
             $nameCombinations = [];
 
-            $namesCall = $this->esiHandler->call(endpoint: "/universe/names/", ids: $ids, retries: 1);
+            $namesCall = $this->esiHandler->call(method: "POST", endpoint: "/universe/names", body: $ids, retries: 1);
 
             if ($namesCall["Success"]) {
 

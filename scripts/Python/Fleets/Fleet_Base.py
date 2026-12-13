@@ -1,6 +1,7 @@
 import time
-import requests
 import json
+
+import requests
 
 import ESI
 from Fleets import FleetException
@@ -72,7 +73,7 @@ class Fleet:
 
         if not self.stop_processing:
 
-            fleet_call = self.esi_handler.call("/characters/{character_id}/fleet/", character_id=self.commander_id, retries=1)
+            fleet_call = self.esi_handler.call(method="GET", endpoint="/characters/{character_id}/fleet", character_id=self.commander_id, retries=1)
             
             if fleet_call["Success"]:
 
@@ -86,7 +87,7 @@ class Fleet:
                 self.close_fleet()
                 return
             
-            members_call = self.esi_handler.call("/fleets/{fleet_id}/members/", fleet_id=self.id, retries=1)
+            members_call = self.esi_handler.call(method="GET", endpoint="/fleets/{fleet_id}/members", fleet_id=self.id, retries=1)
 
             if members_call["Success"]:
 
@@ -298,8 +299,9 @@ class Fleet:
         if new_preformatted_entries:
 
             affiliations_call = self.esi_handler.call(
-                "/characters/affiliation/", 
-                characters=[x for x in new_preformatted_entries], 
+                method="POST", 
+                endpoint="/characters/affiliation", 
+                body=[x for x in new_preformatted_entries], 
                 retries=1
             )
 
@@ -418,8 +420,9 @@ class Fleet:
         if non_core_characters:
             
             names_call = self.esi_handler.call(
-                "/universe/names/", 
-                ids=non_core_characters, 
+                method="POST", 
+                endpoint="/universe/names", 
+                body=non_core_characters, 
                 retries=1
             )
 

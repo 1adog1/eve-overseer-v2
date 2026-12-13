@@ -66,7 +66,7 @@ jQuery(document).ready(function () {
 
     getInitialFleetStatus();
 
-    setInterval(getTrackingData, 15000);
+    setInterval(getTrackingData, 10000);
     setInterval(renderTimestamps, 100);
     
 });

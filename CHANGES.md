@@ -2,6 +2,59 @@
 
 Changes for each version along with any requirements to update from the previous version will be listed below.
 
+## Minor Version Ensign – 4 – 0 Update
+
+### Framework
+
+* Updated to Project Overhaul version Brick - 1 - 0
+
+### Alliance Participation
+
+* Added `Account Mode`, which bases stats off of User Accounts rather than Characters.
+* Replaced the `Update All Corporations` button with `Toggle New Corp Login`. Full updates can take a significant amount of time to run, and `UpdateCorpTrackers.php` is a better way to trigger them.
+
+### Corporation Tracker
+
+* While using a `Neucore` Auth Type, Corporation Tracking now links characters with their Neucore accounts as part of the normal tracking process.
+
+### Database
+
+* Mostly from a previous Project Overhaul update, changed some column types and added some indexes to better enforce uniqueness and improve query efficiency.
+
+### Static Data
+- Rewrote `groupUpdater.py` and `systemMapper.py` to use the SDE.
+- The `geographicInformationV#.json` file has been redesigned using SDE data.
+
+### Bugfixes
+
+* Fixed an inconsistency in the `ENV_OVERSEER_EVE_CLIENT_CONTACT_INFO` environment variable.
+* ESI Caches now use `REPLACE INTO ...` to avoid race conditions.
+
+### UPDATE INSTRUCTIONS (From Version Ensign – 0 – *)
+
+1. Pause operation of the Fleet Checker.
+2. Sync up files with the repository.
+3. Execute the following SQL Commands:
+  * > ALTER TABLE entitytypeaccess DROP FOREIGN KEY entitytypeaccess_ibfk_1;
+  * > ALTER TABLE entitytypeaccess MODIFY roletype ENUM('Character', 'Corporation', 'Alliance', 'Neucore');
+  * > ALTER TABLE access MODIFY type ENUM('Character', 'Corporation', 'Alliance', 'Neucore');
+  * > ALTER TABLE entitytypeaccess ADD CONSTRAINT entity_type_access_fk_access FOREIGN KEY (roletype, roleid) REFERENCES access(type, id) ON DELETE CASCADE;
+  * > ALTER TABLE logins MODIFY type VARCHAR(64);
+  * > ALTER TABLE logins MODIFY state VARCHAR(32);
+  * > ALTER TABLE logins ADD PRIMARY KEY (state);
+  * > ALTER TABLE sessions MODIFY id VARCHAR(128);
+  * > ALTER TABLE sessions MODIFY csrftoken VARCHAR(32);
+  * > ALTER TABLE sessions ADD PRIMARY KEY (id);
+  * > ALTER TABLE refreshtokens MODIFY type VARCHAR(64);
+  * > ALTER TABLE refreshtokens ADD CONSTRAINT refresh_tokens_pk PRIMARY KEY (type, characterid);
+  * > ALTER TABLE esicache MODIFY endpoint VARCHAR(128);
+  * > ALTER TABLE esicache MODIFY hash VARCHAR(64);
+  * > ALTER TABLE esicache ADD CONSTRAINT esi_cache_pk PRIMARY KEY (endpoint, hash);
+  * > ALTER TABLE userlinks ADD INDEX user_links_account_type (accounttype);
+  * > ALTER TABLE userlinks ADD INDEX user_links_account_id (accountid);
+4. Connect to the Web App.
+5. Restart operation of the Fleet Checker.
+
 ## Minor Version Ensign – 3 – 0 Update
 
 ### Framework

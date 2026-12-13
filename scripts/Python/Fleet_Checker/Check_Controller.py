@@ -1,11 +1,12 @@
 import time
-import schedule
 import threading
+import traceback
+
 from datetime import datetime, timezone
+
+import schedule
 import mysql.connector as DatabaseConnector
 from mysql.connector import Error as SQLError
-
-import traceback
 
 from ESI import AuthHandler
 from Fleets import Fleet, FleetException

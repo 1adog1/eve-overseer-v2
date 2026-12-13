@@ -89,7 +89,7 @@
                 $this->userAuthorization->getAccessToken("FC", $this->characterData["Character ID"])
             );
 
-            $fleetCall = $this->esiHandler->call(endpoint: "/characters/{character_id}/fleet/", character_id: $this->characterData["Character ID"], retries: 1);
+            $fleetCall = $this->esiHandler->call(method: "GET", endpoint: "/characters/{character_id}/fleet", character_id: $this->characterData["Character ID"], retries: 1);
 
             if ($fleetCall["Success"] and $fleetCall["Data"]["fleet_boss_id"] == $this->characterData["Character ID"]) {
 
@@ -267,7 +267,7 @@
                     $this->userAuthorization->getAccessToken("FC", $this->characterData["Character ID"])
                 );
     
-                $fleetCall = $this->esiHandler->call(endpoint: "/characters/{character_id}/fleet/", character_id: $this->characterData["Character ID"], retries: 1);
+                $fleetCall = $this->esiHandler->call(method: "GET", endpoint: "/characters/{character_id}/fleet", character_id: $this->characterData["Character ID"], retries: 1);
     
                 if (
                     $fleetCall["Success"] 

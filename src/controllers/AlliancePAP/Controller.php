@@ -13,13 +13,18 @@
             "alliance_name",
             "recheck",
             "members",
+            "account_members",
             "total_fleets",
             "recent_fleets",
             "knowns",
+            "account_knowns",
             "actives",
+            "account_actives",
             "total_paps_count",
+            "account_total_paps_count",
             "total_paps_time",
             "recent_paps_count",
+            "account_recent_paps_count",
             "recent_paps_time",
         ];
         
@@ -143,16 +148,29 @@
 
             if (isset($_POST["order_by"]) and $_POST["order_by"] != "") {
 
-                if (in_array($_POST["order_by"], ["total_paps", "recent_paps"], true)) {
+                $sortKey = $_POST["order_by"];
 
-                    $isTimeMode = (isset($_POST["time_mode"]) and $_POST["time_mode"] == "true");
-                    $postfix = $isTimeMode ? "_time" : "_count";
-                    $sortKey = ($_POST["order_by"] . $postfix);
+                if (
+                    (isset($_POST["account_mode"]) and $_POST["account_mode"] == "true")
+                    and in_array($_POST["order_by"], ["members", "knowns", "actives", "total_paps", "recent_paps"], true)
+                ) {
+
+                    $sortKey = "account_" . $sortKey;
 
                 }
-                else {
+                if (in_array($_POST["order_by"], ["total_paps", "recent_paps"], true)) {
 
-                    $sortKey = $_POST["order_by"];
+                    if (isset($_POST["time_mode"]) and $_POST["time_mode"] == "true") {
+
+                        // Time Mode overrides Account Mode for these two sorting keys
+                        $sortKey = $_POST["order_by"] . "_time";
+
+                    }
+                    else {
+
+                        $sortKey = $sortKey . "_count";
+
+                    }
 
                 }
 

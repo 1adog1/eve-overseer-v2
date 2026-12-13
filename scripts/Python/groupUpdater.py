@@ -1,67 +1,20 @@
-import ESI
-
-import inspect
-import os
-import configparser
 import time
-import json
 import traceback
 
 from datetime import datetime, timezone
-from pathlib import Path
 
 import mysql.connector as DatabaseConnector
 
-#If you've moved your config.ini file, set this variable to the path of the folder containing it (no trailing slash).
-CONFIG_PATH_OVERRIDE = None
+from OverhaulConfig import Config
+import SDE
 
-def dataFile(extraFolder):
 
-    filename = inspect.getframeinfo(inspect.currentframe()).filename
-    path = os.path.join(os.path.dirname(os.path.abspath(filename)), "../..")
-
-    dataLocation = str(path) + extraFolder
-
-    return(dataLocation)
-
-configPath = (CONFIG_PATH_OVERRIDE) if (CONFIG_PATH_OVERRIDE is not None) else (dataFile("/config"))
-
-if Path(configPath + "/config.ini").is_file():
-
-    config = configparser.ConfigParser()
-    config.read(dataFile("/config") + "/config.ini")
-
-    databaseInfo = config["Database"]
-    EveAuthInfo = config["Eve Authentication"]
-
-else:
-
-    try:
-
-        databaseInfo = {}
-        databaseInfo["DatabaseServer"] = os.environ["ENV_OVERSEER_DATABASE_SERVER"]
-        databaseInfo["DatabasePort"] = os.environ["ENV_OVERSEER_DATABASE_PORT"]
-        databaseInfo["DatabaseUsername"] = os.environ["ENV_OVERSEER_DATABASE_USERNAME"]
-        databaseInfo["DatabasePassword"] = os.environ["ENV_OVERSEER_DATABASE_PASSWORD"]
-        databaseInfo["DatabaseName"] = os.environ["ENV_OVERSEER_DATABASE_NAME"]
-
-        EveAuthInfo = {}
-        EveAuthInfo["ClientID"] = os.environ["ENV_OVERSEER_EVE_CLIENT_ID"]
-        EveAuthInfo["ClientSecret"] = os.environ["ENV_OVERSEER_EVE_CLIENT_SECRET"]
-        EveAuthInfo["ClientScopes"] = os.environ["ENV_OVERSEER_EVE_CLIENT_SCOPES"] if "ENV_OVERSEER_EVE_CLIENT_SCOPES" in os.environ else "esi-search.search_structures.v1"
-        EveAuthInfo["DefaultScopes"] = os.environ["ENV_OVERSEER_EVE_DEFAULT_SCOPES"] if "ENV_OVERSEER_EVE_DEFAULT_SCOPES" in os.environ else "esi-search.search_structures.v1"
-        EveAuthInfo["ClientRedirect"] = os.environ["ENV_OVERSEER_EVE_CLIENT_REDIRECT"]
-        EveAuthInfo["AuthType"] = os.environ["ENV_OVERSEER_EVE_AUTH_TYPE"] if "ENV_OVERSEER_EVE_AUTH_TYPE" in os.environ else "Neucore"
-        EveAuthInfo["SuperAdmins"] = os.environ["ENV_OVERSEER_EVE_SUPER_ADMINS"]
-
-    except:
-
-        raise Warning("No Configuration File or Required Environment Variables Found!")
+configVariables = Config()
 
 def getTimeMark():
 
-        currentTime = datetime.now(timezone.utc)
-        return currentTime.strftime("%d %B, %Y - %H:%M:%S EVE")
+    currentTime = datetime.now(timezone.utc)
+    return currentTime.strftime("%d %B, %Y - %H:%M:%S EVE")
 
 def makeLogEntry(passedDatabase, logType, logStatement):
 
@@ -77,88 +30,86 @@ def makeLogEntry(passedDatabase, logType, logStatement):
 print("[{Time}] Starting Update...\n".format(Time=getTimeMark()))
 
 sq1Database = DatabaseConnector.connect(
-    user=databaseInfo["DatabaseUsername"],
-    password=databaseInfo["DatabasePassword"],
-    host=databaseInfo["DatabaseServer"],
-    port=int(databaseInfo["DatabasePort"]),
-    database=databaseInfo["DatabaseName"]
+    user=configVariables.database.username,
+    password=configVariables.database.password,
+    host=configVariables.database.server,
+    port=int(configVariables.database.port),
+    database=configVariables.database.name
 )
 
 try:
 
-    ESIHandler = ESI.Handler(
-        sq1Database
+    SDEHandler = SDE.Handler(
+        sq1Database,
+        configVariables.versioning,
+        False
     )
 
+    language = "en"
     types = []
     groups = []
     categories = []
-    knownGroups = []
 
     print("[{Time}] Getting Categories...\n".format(Time=getTimeMark()))
 
-    categoriesCall = ESIHandler.call("/universe/categories/", retries=1)
+    categoriesCall = SDEHandler.call(table="categories", extension=".jsonl", retries=1)
 
     if categoriesCall["Success"]:
 
-        knownCategories = categoriesCall["Data"]
-
-    else:
-
-        raise Exception("Failed to get list of categories.")
-
-    for eachCategory in knownCategories:
-        
-        categoryCall = ESIHandler.call("/universe/categories/{category_id}/", category_id=eachCategory, retries=1)
-
-        if categoryCall["Success"]:
+        for eachCategory in categoriesCall["Data"]:
 
             categories.append({
-                "ID": categoryCall["Data"]["category_id"], 
-                "Name": categoryCall["Data"]["name"]
+                "ID": eachCategory["categoryID"], 
+                "Name": eachCategory["name"][language]
             })
 
-        else:
+    else:
+         
+        raise Exception("Failed to get list of categories.")
 
-            raise Exception("Failed to get data on category {}.".format(eachCategory))
-
-
+    # Memory cleanup
+    del categoriesCall
 
     print("[{Time}] Getting Groups...\n".format(Time=getTimeMark()))
 
-    for eachPage in range(1,3):
+    groupsCall = SDEHandler.call(table="groups", extension=".jsonl", retries=1)
 
-        groupsCall = ESIHandler.call("/universe/groups/", page=eachPage, retries=1)
+    if groupsCall["Success"]:
 
-        if groupsCall["Success"]:
-
-            knownGroups = knownGroups + groupsCall["Data"]
-
-        else:
-
-            raise Exception("Failed to get list of groups.")
-
-    for eachGroup in knownGroups:
-        
-        groupCall = ESIHandler.call("/universe/groups/{group_id}/", group_id=eachGroup, retries=1)
-
-        if groupCall["Success"]:
+        for eachGroup in groupsCall["Data"]:
 
             groups.append({
-                "ID": groupCall["Data"]["group_id"], 
-                "Name": groupCall["Data"]["name"],
-                "Category ID": groupCall["Data"]["category_id"]
+                "ID": eachGroup["groupID"],
+                "Name": eachGroup["name"][language],
+                "Category ID": eachGroup["categoryID"]
             })
 
-            for eachType in groupCall["Data"]["types"]:
-                types.append({
-                    "ID": eachType,
-                    "Group ID": groupCall["Data"]["group_id"]
-                })
+    else:
+         
+        raise Exception("Failed to get list of groups.")
 
-        else:
+    # Memory cleanup
+    del groupsCall
 
-            raise Exception("Failed to get data on group {}.".format(eachGroup))
+    print("[{Time}] Getting Types...\n".format(Time=getTimeMark()))
+
+    typesCall = SDEHandler.call(table="types", extension=".jsonl", retries=1)
+
+    if typesCall["Success"]:
+
+        for eachType in typesCall["Data"]:
+
+            types.append({
+                "ID": eachType["typeID"],
+                "Group ID": eachType["groupID"]
+            })
+
+    else:
+         
+        raise Exception("Failed to get list of types.")
+
+    # Memory cleanup
+    del typesCall
 
     print("[{Time}] Updating Database...".format(Time=getTimeMark()))
 

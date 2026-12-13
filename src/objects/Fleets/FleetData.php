@@ -99,7 +99,7 @@
                 $this->userAuthorization->getAccessToken("FC", $commanderID)
             );
 
-            $fleetStructureCall = $this->esiHandler->call(endpoint: "/fleets/{fleet_id}/wings/", fleet_id: $fleetID, retries: 1);
+            $fleetStructureCall = $this->esiHandler->call(method: "GET", endpoint: "/fleets/{fleet_id}/wings", fleet_id: $fleetID, retries: 1);
 
             if ($fleetStructureCall["Success"]) {
 
@@ -249,7 +249,7 @@
             //Parsing IDs to Names
             foreach (array_chunk($idsToLookup, 995) as $subLists) {
 
-                $namesCall = $this->esiHandler->call(endpoint: "/universe/names/", ids: $subLists, retries: 1);
+                $namesCall = $this->esiHandler->call(method: "POST", endpoint: "/universe/names", body: $subLists, retries: 1);
 
                 if ($namesCall["Success"]) {
 

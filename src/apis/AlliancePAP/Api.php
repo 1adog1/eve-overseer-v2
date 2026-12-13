@@ -9,6 +9,8 @@
         private $databaseConnection;
         private $logger;
         private $authorizationControl;
+        private $configVariables;
+        private $versionVariables;
 
         public function __construct(
             private \Ridley\Core\Dependencies\DependencyManager $dependencies
@@ -17,17 +19,14 @@
             $this->databaseConnection = $this->dependencies->get("Database");
             $this->logger = $this->dependencies->get("Logging");
             $this->authorizationControl = $this->dependencies->get("Authorization Control");
+            $this->configVariables = $this->dependencies->get("Configuration Variables");
+            $this->versionVariables = $this->dependencies->get("Version Variables");
 
             if (isset($_POST["Action"])) {
 
                 if ($_POST["Action"] == "Check_For_PAP" and isset($_POST["ID"])) {
 
                     $this->checkTracking($_POST["ID"]);
-                    
-                }
-                elseif ($_POST["Action"] == "Update_All_Corps") {
-
-                    $this->updateAllCorps();
                     
                 }
                 else {
@@ -55,14 +54,6 @@
 
         }
 
-        private function updateAllCorps() {
-
-            $corpTrackingHandler = new \Ridley\Objects\CorporationTracking\Handler($this->dependencies);
-            $corpTrackingHandler->updateAllCorps();
-            echo json_encode(["Status" => "Success"]);
-
-        }
-
         private function checkTracking($corporationID) {
 
             $checkQuery = $this->databaseConnection->prepare("SELECT characterid, corporationid, allianceid, recheck FROM corptrackers WHERE corporationid=:corporationid");
@@ -72,7 +63,13 @@
 
             if (!empty($queryResult)) {
 
-                $corpTrackingHandler = new \Ridley\Objects\CorporationTracking\Handler($this->dependencies);
+                $corpTrackingHandler = new \Ridley\Objects\CorporationTracking\Handler(
+                    $this->databaseConnection,
+                    $this->configVariables,
+                    $this->versionVariables,
+                    $this->logger,
+                    $this->authorizationControl
+                );
 
                 if (
                     $queryResult["recheck"] > time() 

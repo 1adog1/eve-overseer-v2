@@ -6,21 +6,13 @@
 
     class Handler {
 
-        private $databaseConnection;
-        private $versionVariables;
-        private $logger;
-        private $authorizationControl;
-
         function __construct(
-            private $dependencies
-        ) {
-
-            $this->databaseConnection = $this->dependencies->get("Database");
-            $this->versionVariables = $this->dependencies->get("Version Variables");
-            $this->logger = $this->dependencies->get("Logging");
-            $this->authorizationControl = $this->dependencies->get("Authorization Control");
-
-        }
+            private $databaseConnection,
+            private $configVariables,
+            private $versionVariables,
+            private $logger,
+            private $authorizationControl
+        ) {}
 
         public function deleteTrackingData($corporationID) {
 
@@ -49,7 +41,7 @@
 
         }
 
-        public function updateTracking($characterID, $corporationID, $allianceID, $logFailuresAsRemoval = true, $fromScript = false) {
+        public function updateTracking($characterID, $corporationID, $allianceID, $logFailuresAsRemoval = true, $fromScript = false, $initial = false) {
 
             $logEntryType = ($logFailuresAsRemoval) ? "Removed Corp Tracker" : "Corp Tracker Failure";
             $logEntryPage = ($fromScript) ? "" : null;
@@ -74,7 +66,7 @@
             $idsToCheck = [];
             $recheckTime = time() + 86400;
 
-            $affiliationsCall = $authenticatedESIHandler->call(endpoint: "/characters/affiliation/", characters: [$characterID], retries: 1);
+            $affiliationsCall = $authenticatedESIHandler->call(method: "POST", endpoint: "/characters/affiliation", body: [$characterID], retries: 1);
             if ($affiliationsCall["Success"]) {
                                 
                 foreach ($affiliationsCall["Data"] as $eachCharacter) {
@@ -107,7 +99,7 @@
 
             $memberList = [];
 
-            $membersCall = $authenticatedESIHandler->call(endpoint: "/corporations/{corporation_id}/members/", corporation_id: $corporationID, retries: 1);
+            $membersCall = $authenticatedESIHandler->call(method: "GET", endpoint: "/corporations/{corporation_id}/members", corporation_id: $corporationID, retries: 1);
             if ($membersCall["Success"] and !empty($membersCall["Data"])) {
                 $memberList = $membersCall["Data"];
             }
@@ -126,7 +118,7 @@
 
             foreach (array_chunk($idsToCheck, 995) as $subLists) {
 
-                $namesCall = $authenticatedESIHandler->call(endpoint: "/universe/names/", ids: $subLists, retries: 1);
+                $namesCall = $authenticatedESIHandler->call(method: "POST", endpoint: "/universe/names", body: $subLists, retries: 1);
     
                 if ($namesCall["Success"]) {
     
@@ -199,7 +191,145 @@
 
             $insertMembers->execute();
 
-            $insertAccounts = $this->databaseConnection->prepare("
+            if (!$this->updateAccounts($corporationID, $memberData)) {
+                $logString = ("Corporation ID: " . $corporationID . " \nCharacter ID: " . $characterID . " \nReason: Account Update Failure");
+                $this->logger->make_log_entry(logType: $logEntryType, logPage: $logEntryPage, logActor: $logEntryActor, logDetails: $logString);
+                return false;
+            }
+
+            if ($initial) {
+                $logString = ("Corporation ID: " . $corporationID . " \nCharacter ID: " . $characterID . " \nMembers: " . count($entries));
+                $this->logger->make_log_entry(logType: "Added Corp Tracker", logPage: "Authorization Handler", logActor: null, logDetails: $logString);
+            }
+            else {
+                $logString = ("Corporation ID: " . $corporationID . " \nCharacter ID: " . $characterID . " \nMembers: " . count($entries));
+                $this->logger->make_log_entry(logType: "Updated Corp Members", logPage: $logEntryPage, logActor: $logEntryActor, logDetails: $logString);
+            }
+
+            return true;
+
+        }
+
+        public function updateAccounts($corporationID, $memberData) {
+
+            // Covert to an ID => Name associative array
+            $workingData = array_combine(
+                array_map(fn($member) => $member["ID"], $memberData), 
+                array_map(fn($member) => $member["Name"], $memberData)
+            );
+
+            if ($this->configVariables["Auth Type"] == "Neucore") {
+
+                // Get Core Accounts
+
+                $knownAccounts = [];
+                $userLinks = [];
+
+                $neucoreToken = base64_encode($this->configVariables["NeuCore ID"] . ":" . $this->configVariables["NeuCore Secret"]);
+                $playersRequestURL = $this->configVariables["NeuCore URL"] . "api/app/v1/players";
+
+                foreach (array_chunk(array_keys($workingData), 500) as $eachChunk) {
+
+                    $playersRequestOptions = [
+                        "http" => [
+                            "ignore_errors" => true, 
+                            "method" => "POST", 
+                            "header" => ["Content-Type:application/json", "Authorization: Bearer " . $neucoreToken],
+                            "content" => json_encode($eachChunk)
+                        ]
+                    ];
+                    $playersRequestContext = stream_context_create($playersRequestOptions);
+
+                    $playersResponse = file_get_contents($playersRequestURL, false, $playersRequestContext);
+
+                    $playersStatus = $http_response_header[0];
+
+                    if (str_contains($playersStatus, "200")) {
+
+                        $playersResponseData = json_decode($playersResponse, true);
+
+                        foreach ($playersResponseData as $eachCharacter) {
+
+                            $knownAccounts[$eachCharacter["id"]] = [
+                                "ID" => $eachCharacter["id"],
+                                "Name" => $eachCharacter["name"]
+                            ];
+                            $userLinks[$eachCharacter["characterId"]] = $eachCharacter["id"];
+
+                        }
+
+                        break;
+
+                    }
+                    else {
+
+                        return false;
+
+                    }
+
+                }
+
+                if (!empty($userLinks)) {
+
+                    // Insert Core Links
+                    $entries = [];
+                    $userLinksInsertStatement = "REPLACE INTO userlinks (characterid, accounttype, accountid) VALUES ";
+
+                    foreach (range(1, count($userLinks)) as $eachNum) {
+                        $entries[] = "(:characterid_$eachNum, :accounttype_$eachNum, :accountid_$eachNum)";
+                    }
+
+                    $userLinksInsertStatement .= implode(",", $entries);
+                    $insertUserLinks = $this->databaseConnection->prepare($userLinksInsertStatement);
+
+                    $eachNum = 1;
+                    foreach ($userLinks as $eachCharacter => $eachAccount) {
+
+                        $insertUserLinks->bindValue((":characterid_" . $eachNum), $eachCharacter);
+                        $insertUserLinks->bindValue((":accounttype_" . $eachNum), "Neucore");
+                        $insertUserLinks->bindValue((":accountid_" . $eachNum), $eachAccount);
+
+                        $eachNum++;
+
+                    }
+
+                    $insertUserLinks->execute();
+
+                }
+
+                if (!empty($knownAccounts)) {
+
+                    // Insert User Accounts
+                    $entries = [];
+                    $userAccountsInsertStatement = "REPLACE INTO useraccounts (accountid, accounttype, accountname) VALUES ";
+
+                    foreach (range(1, count($knownAccounts)) as $eachNum) {
+                        $entries[] = "(:accountid_$eachNum, :accounttype_$eachNum, :accountname_$eachNum)";
+                    }
+
+                    $userAccountsInsertStatement .= implode(",", $entries);
+                    $insertUserAccounts = $this->databaseConnection->prepare($userAccountsInsertStatement);
+
+                    $eachNum = 1;
+                    foreach ($knownAccounts as $eachID => $eachAccountData) {
+
+                        $insertUserAccounts->bindValue((":accountid_" . $eachNum), $eachAccountData["ID"]);
+                        $insertUserAccounts->bindValue((":accounttype_" . $eachNum), "Neucore");
+                        $insertUserAccounts->bindValue((":accountname_" . $eachNum), $eachAccountData["Name"]);
+
+                        $eachNum++;
+
+                    }
+
+                    $insertUserAccounts->execute();
+
+                }
+
+            }
+
+            // Insert Character Accounts
+
+            $insertCharacterAccounts = $this->databaseConnection->prepare("
                 INSERT INTO useraccounts (accountid, accounttype, accountname)
                     (
                         SELECT corpmembers.characterid, 'Character', corpmembers.charactername 
@@ -211,10 +341,10 @@
                             )
                     )
             ");
-            $insertAccounts->bindValue(":corporationid", $corporationID);
-            $insertAccounts->execute();
+            $insertCharacterAccounts->bindValue(":corporationid", $corporationID);
+            $insertCharacterAccounts->execute();
 
-            $insertLinks = $this->databaseConnection->prepare("
+            $insertCharacterLinks = $this->databaseConnection->prepare("
                 INSERT INTO userlinks (characterid, accountid, accounttype)
                     (
                         SELECT corpmembers.characterid, corpmembers.characterid, 'Character' 
@@ -226,11 +356,18 @@
                             )
                     )
             ");
-            $insertLinks->bindValue(":corporationid", $corporationID);
-            $insertLinks->execute();
+            $insertCharacterLinks->bindValue(":corporationid", $corporationID);
+            $insertCharacterLinks->execute();
 
-            $logString = ("Corporation ID: " . $corporationID . " \nCharacter ID: " . $characterID . " \nMembers: " . count($entries));
-            $this->logger->make_log_entry(logType: "Updated Corp Members", logPage: $logEntryPage, logActor: $logEntryActor, logDetails: $logString);
+            // Accounts Cleanup
+
+            $accountCleanup = $this->databaseConnection->prepare("
+                DELETE FROM useraccounts
+                WHERE (useraccounts.accountid, useraccounts.accounttype) NOT IN
+                    (SELECT DISTINCT userlinks.accountid, userlinks.accounttype FROM userlinks)
+            ");
+            $accountCleanup->execute();
+
             return true;
 
         }

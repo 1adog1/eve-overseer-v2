@@ -18,13 +18,7 @@
     
     $userAuthorization = new \Ridley\Core\Authorization\Base\AuthBase($siteLogger, $masterDatabaseConnection, $configVariables, $versionVariables);
 
-    $dependencyManager = new \Ridley\Core\Dependencies\DependencyManager();
-    $dependencyManager->register("Database", $masterDatabaseConnection);
-    $dependencyManager->register("Logging", $siteLogger);
-    $dependencyManager->register("Authorization Control", $userAuthorization);
-    $dependencyManager->register("Version Variables", $versionVariables);
-
-    $corpTrackingHandler = new \Ridley\Objects\CorporationTracking\Handler($dependencyManager);
+    $corpTrackingHandler = new \Ridley\Objects\CorporationTracking\Handler($masterDatabaseConnection, $configVariables, $versionVariables, $siteLogger, $userAuthorization);
     $corpTrackingHandler->updateAllCorps(true);
 
 ?>

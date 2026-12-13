@@ -9,6 +9,7 @@
             $startDateValue = htmlspecialchars($_POST["date_start_condition"] ?? "");
             $endDateValue = htmlspecialchars($_POST["date_end_condition"] ?? "");
             $timeCheck = (isset($_POST["time_mode"]) and $_POST["time_mode"] == "true") ? "checked" : "";
+            $accountCheck = (isset($_POST["account_mode"]) and $_POST["account_mode"] == "true") ? "checked" : "";
             $sortingValue = htmlspecialchars($_POST["order_by"] ?? "");
             $sortingOrder = htmlspecialchars($_POST["order_order"] ?? "");
             $papStatus = htmlspecialchars($_POST["pap_status"] ?? "");
@@ -35,7 +36,7 @@
                         </select>
 
                         <div class="d-grid mt-2">
-                            <button type="button" class="btn btn-sm btn-warning" id="update_all_button">Update All Corporations</button>
+                            <button type="button" class="btn btn-sm btn-primary" id="toggle_login_button">Toggle New Corp Login</button>
                         </div>
 
                         <label class="form-label mt-2" for="fleet_condition">Fleet Types</label>
@@ -56,6 +57,11 @@
                         <div class="form-check form-switch mt-2">
                             <input class="form-check-input" type="checkbox" role="switch" name="time_mode" id="time_mode" value="true" <?php echo $timeCheck; ?>>
                             <label class="form-check-label" for="time_mode">Time Mode</label>
+                        </div>
+
+                        <div class="form-check form-switch mt-2">
+                            <input class="form-check-input" type="checkbox" role="switch" name="account_mode" id="account_mode" value="true" <?php echo $accountCheck; ?>>
+                            <label class="form-check-label" for="account_mode">Account Mode</label>
                         </div>
 
                         <div id="pap_spinner" class="spinner-border" hidden></div>
@@ -101,7 +107,7 @@
                                 </th>
                                 <th scope="col" style="width: 10%;">
                                     <a class="sorting-link" data-sort-by="members" data-sort-order="ascending" href="#"><i class="bi bi-arrow-up"></i></a><a class="sorting-link" data-sort-by="members" data-sort-order="descending" href="#"><i class="bi bi-arrow-down"></i></a> 
-                                    Members
+                                    <?php echo (isset($_POST["account_mode"]) and $_POST["account_mode"] == "true") ? "Accounts" : "Members"; ?>
                                 </th>
                                 <th scope="col" style="width: 7.5%;">
                                     <a class="sorting-link" data-sort-by="knowns" data-sort-order="ascending" href="#"><i class="bi bi-arrow-up"></i></a><a class="sorting-link" data-sort-by="knowns" data-sort-order="descending" href="#"><i class="bi bi-arrow-down"></i></a> 
@@ -163,20 +169,44 @@
 
             $rowData = $this->model->queryRows();
             $isTimeMode = (isset($_POST["time_mode"]) and $_POST["time_mode"] == "true");
+            $isAccountMode = (isset($_POST["account_mode"]) and $_POST["account_mode"] == "true");
 
             foreach ($rowData as $eachRow) {
-                
-                $totalPAPValue = htmlspecialchars(($isTimeMode) ? $this->formatTime($eachRow["total_paps_time"]) : $eachRow["total_paps_count"]);
-                $recentPAPValue = htmlspecialchars(($isTimeMode) ? $this->formatTime($eachRow["recent_paps_time"]) : $eachRow["recent_paps_count"]);
+
+                if ($isAccountMode) {
+
+                    $membersValue = $eachRow["account_members"];
+                    $knownsValue = $eachRow["account_knowns"];
+                    $activesValue = $eachRow["account_actives"];
+                    $totalPAPValue = $eachRow["account_total_paps_count"];
+                    $recentPAPValue = $eachRow["account_recent_paps_count"];
+
+                }
+                else {
+
+                    $membersValue = $eachRow["members"];
+                    $knownsValue = $eachRow["knowns"];
+                    $activesValue = $eachRow["actives"];
+                    $totalPAPValue = $eachRow["total_paps_count"];
+                    $recentPAPValue = $eachRow["recent_paps_count"];
+
+                }
+                if ($isTimeMode) {
+
+                    $totalPAPValue = $this->formatTime($eachRow["total_paps_time"]);
+                    $recentPAPValue = $this->formatTime($eachRow["recent_paps_time"]);
+
+                }
+
                 $recheckColor = ($eachRow["recheck"]) ? "text-danger" : "text-success";
                 ?>
                 
                 <tr class="corporation_entry" data-row-id="<?php echo $eachRow["corporation_id"]; ?>">
                     <td><?php echo htmlspecialchars($eachRow["corporation_name"] ?? ""); ?></td>
                     <td><?php echo htmlspecialchars($eachRow["alliance_name"] ?? ""); ?></td>
-                    <td><?php echo htmlspecialchars($eachRow["members"] ?? ""); ?></td>
-                    <td><?php echo htmlspecialchars($eachRow["knowns"] ?? ""); ?></td>
-                    <td><?php echo htmlspecialchars($eachRow["actives"] ?? ""); ?></td>
+                    <td><?php echo htmlspecialchars($membersValue ?? ""); ?></td>
+                    <td><?php echo htmlspecialchars($knownsValue ?? ""); ?></td>
+                    <td><?php echo htmlspecialchars($activesValue ?? ""); ?></td>
                     <td><?php echo htmlspecialchars($eachRow["total_fleets"] ?? ""); ?></td>
                     <td><?php echo htmlspecialchars($eachRow["recent_fleets"] ?? ""); ?></td>
                     <td><?php echo $totalPAPValue; ?></td>
